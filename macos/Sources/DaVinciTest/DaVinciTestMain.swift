@@ -9,6 +9,13 @@ import Foundation
 struct DaVinciTestMain {
     @MainActor
     static func main() async {
+        if CommandLine.arguments.contains("--live-glass-worker") {
+            exit(Int32(LiveGlassChecks.runWorker(arguments: CommandLine.arguments)))
+        }
+        if CommandLine.arguments.contains("--live-glass") {
+            exit(Int32(LiveGlassChecks.run(arguments: CommandLine.arguments)))
+        }
+
         // AppKit needs the shared application before menus and windows exist.
         _ = NSApplication.shared
 
@@ -41,7 +48,8 @@ struct DaVinciTestMain {
 
         // `--design` renders the chrome offscreen and checks its pixels only.
         if CommandLine.arguments.contains("--design") {
-            let failures = DesignRenderChecks.run(arguments: CommandLine.arguments)
+            var failures = DesignRenderChecks.run(arguments: CommandLine.arguments)
+            failures += LiveGlassChecks.run(arguments: CommandLine.arguments)
             print(failures == 0 ? "all design render checks passed" : "\(failures) design render check(s) failed")
             exit(failures == 0 ? 0 : 1)
         }
@@ -78,6 +86,16 @@ struct DaVinciTestMain {
         check("ABI frame cells offset", MemoryLayout<davinci_frame>.offset(of: \.cells) == 88)
         check("ABI frame is 160 bytes", MemoryLayout<davinci_frame>.size == 160)
         check("ABI view size is 16 bytes", MemoryLayout<davinci_view_size>.size == 16)
+        check("ABI remote diagnostic is 24 bytes", MemoryLayout<davinci_remote_diagnostic>.size == 24)
+        check("ABI remote diagnostic size offset", MemoryLayout<davinci_remote_diagnostic>.offset(of: \.size) == 0)
+        check("ABI remote diagnostic kind offset", MemoryLayout<davinci_remote_diagnostic>.offset(of: \.kind) == 8)
+        check("ABI remote diagnostic reserved offset", MemoryLayout<davinci_remote_diagnostic>.offset(of: \.reserved) == 12)
+        check("ABI remote diagnostic text_len offset", MemoryLayout<davinci_remote_diagnostic>.offset(of: \.text_len) == 16)
+        check("ABI remote diagnostic none is 0", DAVINCI_REMOTE_DIAGNOSTIC_NONE.rawValue == 0)
+        check("ABI remote diagnostic stderr is 1", DAVINCI_REMOTE_DIAGNOSTIC_STDERR.rawValue == 1)
+        check("ABI remote diagnostic host key changed is 2", DAVINCI_REMOTE_DIAGNOSTIC_HOST_KEY_CHANGED.rawValue == 2)
+        check("ABI remote diagnostic host key unknown is 3", DAVINCI_REMOTE_DIAGNOSTIC_HOST_KEY_UNKNOWN.rawValue == 3)
+        check("ABI remote diagnostic auth failed is 4", DAVINCI_REMOTE_DIAGNOSTIC_AUTHENTICATION_FAILED.rawValue == 4)
 
         let window = AppWindow.make(version: version)
         check("window title is empty until a session names it", window.title.isEmpty)
@@ -133,6 +151,7 @@ struct DaVinciTestMain {
         DaemonUpdateChecks.run(check)
         RemoteInstallChecks.run(check)
         FullScreenTitlebarChecks.run(check)
+        FullScreenPaneLayoutChecks.run(check)
 
         if failures == 0 {
             print("all app-shell tests passed")

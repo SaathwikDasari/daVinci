@@ -800,23 +800,23 @@ extension WorkspaceChrome {
             structuralDuration: tokens.Motion.structural.duration,
             cardCloseScale: tokens.Motion.cardCloseScale,
             focusVeil: tokens.Focus.veil,
+            windowBaseAlpha: tokens.Surface.windowBaseAlpha,
             panePaper: tokens.Surface.pane,
             focusedPaper: tokens.Surface.paneFocused,
             paneTintAlpha: tokens.Surface.paneGlassTint,
-            paneGlassTintAlpha: tokens.Glass.paneTintAlpha,
-            paneGlassFocusTintStep: tokens.Glass.paneFocusTintAlphaStep,
-            makePaneSurface: { content, radius, tint in
-                GlassSurface.makePane(content: content, cornerRadius: radius, tint: tint)
+            makePaneSurface: { radius in
+                GlassSurface.makePane(cornerRadius: radius)
             },
             headerControlHover: tokens.Fill.headerControlHover,
             headerControlPressed: tokens.Fill.headerControlPressed,
             headerControlHoverIncreaseContrast: tokens.Fill.headerControlHoverIncreaseContrast,
             headerControlPressedIncreaseContrast: tokens.Fill.headerControlPressedIncreaseContrast,
-            applyEdge: { view, draws, increaseContrast in
+            applyEdge: { view, draws, increaseContrast, glass in
                 tokens.applyPaneEdge(
                     to: view,
                     showsEdge: draws,
-                    increaseContrast: increaseContrast
+                    increaseContrast: increaseContrast,
+                    glass: glass
                 )
             }
         )
