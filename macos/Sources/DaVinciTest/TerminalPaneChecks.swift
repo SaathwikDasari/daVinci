@@ -702,6 +702,21 @@ enum TerminalPaneChecks {
         pane.workspacePaneFocusChanged(true)
         host.isHidden = true
         check("pane: hiding the tab reports focus lost", reports(after: 6) == [1, 0, 1, 0, 1, 0])
+        host.isHidden = false
+        check("pane: showing the tab reports focus", reports(after: 7) == [1, 0, 1, 0, 1, 0, 1])
+        // The daemon rejects other input in the middle of a paste, so a focus
+        // change during a chunked paste waits for the last chunk.
+        pane.sendPaste(PasteChunk(id: 900, text: "first", isLast: false))
+        post(NSWindow.didResignKeyNotification)
+        check(
+            "pane: focus lost waits for a chunked paste",
+            reports(after: 7) == [1, 0, 1, 0, 1, 0, 1]
+        )
+        pane.sendPaste(PasteChunk(id: 900, text: "last", isLast: true))
+        check(
+            "pane: the last paste chunk releases the held focus report",
+            reports(after: 8) == [1, 0, 1, 0, 1, 0, 1, 0]
+        )
         pane.removeFromSuperview()
     }
 

@@ -108,6 +108,7 @@ public final class TerminalPaneView: TerminalInputView, TerminalFrameSource, Ter
         self.streamID = streamID
         isStreamLive = false
         reportedFocus = false
+        pasteInFlight = false
         resetInteraction()
         // A new view starts with a new mirror, which has no title yet.
         updateProgramTitle([])
@@ -182,6 +183,10 @@ public final class TerminalPaneView: TerminalInputView, TerminalFrameSource, Ter
     /// The state this stream last reported. It starts as unfocused, so a pane
     /// opened in the background reports nothing.
     private var reportedFocus = false
+    /// True between the first and last chunk of a paste. Large pastes are sent
+    /// over several timer ticks, and the daemon rejects any other input on the
+    /// stream until the last chunk arrives, so a focus change waits for it.
+    private var pasteInFlight = false
     private weak var keyObservedWindow: NSWindow?
 
     func streamDidBecomeLive() {
@@ -191,7 +196,7 @@ public final class TerminalPaneView: TerminalInputView, TerminalFrameSource, Ter
     }
 
     private func reportFocusIfChanged() {
-        guard streamID != 0, isStreamLive else { return }
+        guard streamID != 0, isStreamLive, !pasteInFlight else { return }
         let focused = isCardFocused && isWindowKey && !isHiddenOrHasHiddenAncestor
         guard focused != reportedFocus else { return }
         // No error is shown, because the user did not act on this pane. Only a
@@ -630,6 +635,7 @@ public final class TerminalPaneView: TerminalInputView, TerminalFrameSource, Ter
         guard streamID != 0 else { return }
         lastPasteChunkCount += 1
         surface.noteInputActivity()
+        pasteInFlight = !chunk.isLast
         do {
             try client.sendPaste(
                 streamID: streamID,
@@ -638,10 +644,14 @@ public final class TerminalPaneView: TerminalInputView, TerminalFrameSource, Ter
                 isLast: chunk.isLast
             )
         } catch let error as DavinciClientError {
+            pasteInFlight = false
             onError?(error)
         } catch {
+            pasteInFlight = false
             onError?(.status(DAVINCI_NOT_CONNECTED.rawValue))
         }
+        // A focus change held back during the paste is reported now.
+        if !pasteInFlight { reportFocusIfChanged() }
     }
 
     // MARK: - TerminalFrameSource
